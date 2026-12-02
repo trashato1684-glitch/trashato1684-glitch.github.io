@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#050507">
+<title>Cardeo · Carte partagée</title>
+<style>
+  :root {
+    --a: #7B2CFF; --b: #19C3FF; --c: #E81E8C;
+    --ink: #050507;
+    --glass: rgba(255,255,255,0.10);
+    --stroke: rgba(255,255,255,0.22);
+    --muted: rgba(255,255,255,0.68);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: var(--ink); color: #fff; min-height: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+
+  /* Fond « aurore » : les couleurs de la carte bougent doucement */
+  .aurora { position: fixed; inset: -20%; z-index: 0; filter: blur(60px) saturate(1.25); opacity: .9; }
+  .blob { position: absolute; width: 70vmax; height: 70vmax; border-radius: 50%; mix-blend-mode: screen; }
+  .blob.a { background: radial-gradient(circle, var(--a) 0%, transparent 62%); top: -10%; left: -15%; animation: drift1 16s ease-in-out infinite alternate; }
+  .blob.b { background: radial-gradient(circle, var(--b) 0%, transparent 60%); bottom: -20%; right: -20%; animation: drift2 19s ease-in-out infinite alternate; }
+  .blob.c { background: radial-gradient(circle, var(--c) 0%, transparent 60%); top: 30%; left: 30%; animation: drift3 22s ease-in-out infinite alternate; }
+  .shade { position: fixed; inset: 0; z-index: 0; background: radial-gradient(120% 80% at 50% 60%, rgba(5,5,7,.55), rgba(5,5,7,.15) 70%); }
+  @keyframes drift1 { to { transform: translate(18vw, 14vh) scale(1.15); } }
+  @keyframes drift2 { to { transform: translate(-16vw, -12vh) scale(1.1); } }
+  @keyframes drift3 { to { transform: translate(-14vw, 10vh) scale(.9); } }
+
+  main { position: relative; z-index: 1; max-width: 560px; margin: 0 auto; padding: max(28px, env(safe-area-inset-top)) 20px calc(140px + env(safe-area-inset-bottom)); }
+  .brand { font-weight: 800; letter-spacing: .38em; font-size: 13px; text-align: center; opacity: .9; margin-bottom: 22px; }
+
+  /* La carte */
+  .card {
+    position: relative; border-radius: 34px; padding: 24px; min-height: 420px;
+    display: flex; flex-direction: column; overflow: hidden;
+    border: 1px solid rgba(255,255,255,.35);
+    box-shadow: 0 30px 80px -20px var(--a), inset 0 1px 0 rgba(255,255,255,.35);
+    isolation: isolate;
+  }
+  .card.deck { min-height: 300px; }
+  .card::before {
+    content: ""; position: absolute; inset: -40%; z-index: -1;
+    background:
+      radial-gradient(40% 45% at 20% 15%, var(--b), transparent 70%),
+      radial-gradient(45% 50% at 85% 30%, var(--c), transparent 70%),
+      radial-gradient(55% 55% at 30% 85%, var(--a), transparent 72%),
+      radial-gradient(50% 50% at 85% 90%, var(--b), transparent 70%),
+      var(--a);
+    animation: mesh 12s ease-in-out infinite alternate;
+  }
+  @keyframes mesh { 0% { transform: rotate(0deg) scale(1); } 50% { transform: rotate(8deg) scale(1.08) translate(3%, -2%); } 100% { transform: rotate(-6deg) scale(1.04) translate(-3%, 3%); } }
+  .top { display: flex; justify-content: space-between; align-items: flex-start; }
+  .eyebrow { font-size: 12px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; opacity: .9; }
+  .badge { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.55); }
+  .badge svg { width: 22px; height: 22px; }
+  .spacer { flex: 1; min-height: 40px; }
+  h1 {
+    font-family: Futura, "Futura PT", "Century Gothic", "Avenir Next", -apple-system, sans-serif;
+    font-weight: 700; font-size: clamp(48px, 15vw, 72px); line-height: .95; letter-spacing: -.01em;
+    overflow-wrap: anywhere;
+  }
+  .sub { font-size: 17px; margin-top: 6px; opacity: .92; }
+  .stats { display: flex; gap: 26px; margin-top: 20px; }
+  .stat b { display: block; font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; font-family: Futura, "Futura PT", "Avenir Next", -apple-system, sans-serif; }
+  .stat span { font-size: 12px; font-weight: 500; opacity: .85; }
+
+  /* Cartes d'un deck */
+  .deck-list { display: grid; gap: 12px; }
+  .mini {
+    position: relative; display: block; width: 100%; text-align: left; color: #fff; font: inherit; cursor: pointer;
+    border-radius: 26px; padding: 18px 20px; min-height: 132px; overflow: hidden;
+    border: 1px solid rgba(255,255,255,.3);
+    box-shadow: 0 18px 40px -22px var(--ma), inset 0 1px 0 rgba(255,255,255,.3);
+    background:
+      radial-gradient(70% 90% at 0% 0%, var(--mb), transparent 70%),
+      radial-gradient(70% 90% at 100% 100%, var(--mc), transparent 70%),
+      var(--ma);
+    transition: transform .2s ease;
+  }
+  .mini:active { transform: scale(.98); }
+  .mini .eyebrow { font-size: 11px; }
+  .mini strong { display: block; margin-top: 26px; font-family: Futura, "Futura PT", "Avenir Next", -apple-system, sans-serif; font-weight: 700; font-size: 28px; line-height: 1; }
+  .mini small { display: block; margin-top: 6px; font-size: 13px; opacity: .9; }
+  .mini .chev { position: absolute; right: 18px; top: 18px; opacity: .8; font-size: 20px; line-height: 1; }
+  .back {
+    display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; margin-bottom: 14px;
+    border-radius: 999px; color: #fff; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer;
+    background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.3);
+    -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
+  }
+
+  /* Sections en verre */
+  h2 { font-size: 20px; font-weight: 600; margin: 30px 4px 12px; }
+  .panel {
+    border-radius: 26px; background: var(--glass); border: 1px solid var(--stroke);
+    -webkit-backdrop-filter: blur(24px) saturate(1.6); backdrop-filter: blur(24px) saturate(1.6);
+    overflow: hidden;
+  }
+  .row { display: flex; align-items: center; gap: 14px; padding: 14px 16px; }
+  .row + .row { border-top: 1px solid rgba(255,255,255,.1); }
+  .num { width: 32px; height: 32px; flex: none; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 700; background: rgba(255,255,255,.12); }
+  .main { flex: 1; min-width: 0; }
+  .main strong { display: block; font-size: 16px; font-weight: 600; }
+  .main small { display: block; font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .right { font-size: 15px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .superset { font-size: 13px; color: var(--muted); padding: 12px 16px 0; }
+  .macros { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .macro { border-radius: 22px; padding: 14px 16px; }
+  .macro small { font-size: 12px; color: var(--muted); font-weight: 500; }
+  .macro b { display: block; font-size: 24px; font-weight: 700; margin-top: 2px; }
+
+  /* Barre du bas */
+  .cta {
+    position: fixed; z-index: 2; left: 0; right: 0; bottom: 0;
+    padding: 14px 20px calc(16px + env(safe-area-inset-bottom));
+    background: linear-gradient(to top, rgba(5,5,7,.85), rgba(5,5,7,0));
+  }
+  .cta-inner { max-width: 560px; margin: 0 auto; }
+  .btn {
+    display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; height: 54px;
+    border-radius: 999px; color: #fff; text-decoration: none; font-size: 17px; font-weight: 600;
+    background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.4);
+    -webkit-backdrop-filter: blur(20px) saturate(1.8); backdrop-filter: blur(20px) saturate(1.8);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 10px 30px -10px var(--a);
+  }
+  .btn:active { transform: scale(.98); }
+  .hint { text-align: center; font-size: 12.5px; color: var(--muted); margin-top: 10px; line-height: 1.4; }
+
+  .empty { min-height: 70vh; display: grid; place-items: center; text-align: center; }
+  .empty h1 { font-size: 56px; }
+  .empty p { color: var(--muted); margin-top: 12px; font-size: 16px; }
+
+  .reveal { opacity: 0; transform: translateY(14px); animation: in .7s cubic-bezier(.2,.8,.2,1) forwards; }
+  @keyframes in { to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .blob, .card::before { animation: none; } .reveal { animation-duration: .01s; } }
+</style>
+</head>
+<body>
+<div class="aurora" aria-hidden="true"><div class="blob a"></div><div class="blob b"></div><div class="blob c"></div></div>
+<div class="shade" aria-hidden="true"></div>
+<main id="app"></main>
+<div class="cta" id="cta" hidden>
+  <div class="cta-inner">
+    <a class="btn" id="add" href="#">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      <span id="add-label">Ajouter à Cardeo</span>
+    </a>
+    <p class="hint" id="hint">Tu as l’appli Cardeo ? La carte s’ajoute à ta bibliothèque.<br>Sinon, tu peux simplement la consulter ici.</p>
+  </div>
+</div>
+
+<script>
+(() => {
+  const app = document.getElementById('app');
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const hex = (h, fallback) => /^[0-9a-fA-F]{6}$/.test(h || '') ? '#' + h : fallback;
+  const kg = (v) => (Math.round(v * 10) / 10).toLocaleString('fr-FR');
+  const clock = (s) => s >= 60 ? (s % 60 ? `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')}` : `${s / 60} min`) : `${s} s`;
+  const pairs = (raw) => String(raw || '').split('\n').filter(Boolean).map((l) => { const i = l.indexOf('|'); return i < 0 ? [l, ''] : [l.slice(0, i), l.slice(i + 1)]; });
+  const catLabel = (cat) => ({ cardio: 'Cardio', muscu: 'Hypertrophie', focus: 'Focus' }[cat] || 'Carte');
+
+  const icons = {
+    push: '<path d="M7 17 17 7M9 7h8v8"/>', pull: '<path d="M17 7 7 17M15 17H7V9"/>',
+    legs: '<path d="M12 3v18M7 8v13M17 8v13"/>', upper: '<path d="M12 4v16M4 12h16M6 6l12 12M18 6 6 18"/>',
+    lower: '<path d="M3 9c3-3 6 3 9 0s6 3 9 0M3 15c3-3 6 3 9 0s6 3 9 0"/>', breath: '<path d="M3 8h11a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h7"/>',
+    night: '<path d="M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z"/>', grain: '<path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M16 3c-2 2-2 6 0 8v10"/>',
+  };
+  const motifFor = (c) => c.motif || 'grain';
+  const badge = (m) => `<div class="badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${icons[m] || icons.grain}</svg></div>`;
+
+  async function decode(code) {
+    const b64 = code.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((code.length + 3) % 4);
+    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    return JSON.parse(await new Response(stream).text());
+  }
+
+  function setColors(a, b, c) {
+    const r = document.documentElement.style;
+    r.setProperty('--a', a); r.setProperty('--b', b); r.setProperty('--c', c);
+  }
+
+  // Bouton « retour au deck » quand on consulte une carte d'un deck
+  const backBtn = (back) => back ? `<button class="back reveal" id="back" type="button">‹ ${esc(back.label)}</button>` : '';
+  function wireBack(back) {
+    if (!back) return;
+    document.getElementById('back').addEventListener('click', () => { back.go(); window.scrollTo(0, 0); });
+  }
+
+  function renderCard(c, code, back) {
+    setColors(hex(c.a, '#7B2CFF'), hex(c.b, '#19C3FF'), hex(c.c, '#E81E8C'));
+    const cat = catLabel(c.cat);
+    const steps = pairs(c.steps);
+    const isFocus = c.cat === 'focus';
+    if (!back) document.title = `${c.name} · Cardeo`;
+
+    let program = '';
+    if (isFocus && steps.length) {
+      program = `<h2 class="reveal" style="animation-delay:.15s">Étapes</h2><div class="panel reveal" style="animation-delay:.2s">` +
+        steps.map(([t, s], i) => `<div class="row"><div class="num">${i + 1}</div><div class="main"><strong>${esc(t)}</strong></div><div class="right">${clock(parseInt(s, 10) || 0)}</div></div>`).join('') + `</div>`;
+    } else if ((c.ex || []).length) {
+      let html = '', n = 0, i = 0;
+      const ex = c.ex;
+      while (i < ex.length) {
+        const g = ex[i].g;
+        let block = [ex[i]];
+        if (g) { while (i + block.length < ex.length && ex[i + block.length].g === g) block.push(ex[i + block.length]); }
+        n += 1;
+        if (block.length > 1) html += `<div class="superset">Superset · repos ${clock(block[block.length - 1].r)} à la fin</div>`;
+        block.forEach((e, j) => {
+          const sets = e.s || [];
+          const reps = sets.length ? sets[0].r : '';
+          const heaviest = Math.max(0, ...sets.map((s) => s.k || 0));
+          const label = block.length > 1 ? `${n}${String.fromCharCode(97 + j)}` : `${n}`;
+          const detail = [heaviest > 0 ? `${kg(heaviest)} kg` : null, block.length > 1 && j < block.length - 1 ? 'Puis enchaîner' : `Repos ${clock(e.r)}`].filter(Boolean).join(' · ');
+          html += `<div class="row"><div class="num">${label}</div><div class="main"><strong>${esc(e.n)}</strong><small>${esc(detail)}</small></div><div class="right">${sets.length} × ${esc(reps)}</div></div>`;
+        });
+        i += block.length;
+      }
+      program = `<h2 class="reveal" style="animation-delay:.15s">Programme</h2><div class="panel reveal" style="animation-delay:.2s">${html}</div>`;
+    }
+
+    const stats = isFocus
+      ? `<div class="stat"><b>${c.min}</b><span>minutes</span></div><div class="stat"><b>${steps.length}</b><span>étapes</span></div>`
+      : `<div class="stat"><b>${(c.ex || []).length}</b><span>exercices</span></div><div class="stat"><b>${c.min}</b><span>minutes</span></div>`;
+
+    app.innerHTML = `
+      ${backBtn(back)}
+      <div class="brand reveal">CARDEO</div>
+      <article class="card reveal" style="animation-delay:.05s">
+        <div class="top"><div class="eyebrow">${esc(cat)}</div>${badge(motifFor(c))}</div>
+        <div class="spacer"></div>
+        <h1>${esc(c.name)}</h1>
+        ${c.sub ? `<div class="sub">${esc(c.sub)}</div>` : ''}
+        <div class="stats">${stats}</div>
+      </article>
+      ${program}`;
+    wireBack(back);
+    if (!back) showCTA(code, 'Ajouter à Cardeo', 'Tu as l’appli Cardeo ? La carte s’ajoute à ta bibliothèque.<br>Sinon, tu peux simplement la consulter ici.');
+  }
+
+  function renderMeal(m, code, back) {
+    setColors(hex(m.a, '#FF7A00'), hex(m.b, '#FFD43B'), hex(m.c2, '#E81E8C'));
+    if (!back) document.title = `${m.name} · Cardeo`;
+    const ing = pairs(m.ing), steps = pairs(m.steps);
+    app.innerHTML = `
+      ${backBtn(back)}
+      <div class="brand reveal">CARDEO</div>
+      <article class="card reveal" style="animation-delay:.05s">
+        <div class="top"><div class="eyebrow">Repas · ${m.min} min${m.por ? ' · ' + esc(m.por) : ''}</div>${badge('grain')}</div>
+        <div class="spacer"></div>
+        <h1>${esc(m.name)}</h1>
+        ${m.tag ? `<div class="sub">${esc(m.tag)}</div>` : (m.detail ? `<div class="sub">${esc(m.detail)}</div>` : '')}
+        <div class="stats"><div class="stat"><b>${m.kcal}</b><span>kcal</span></div><div class="stat"><b>${m.p} g</b><span>protéines</span></div></div>
+      </article>
+      <div class="macros reveal" style="margin-top:12px;animation-delay:.12s">
+        <div class="macro panel"><small>Protéines</small><b>${m.p} g</b></div>
+        <div class="macro panel"><small>Glucides</small><b>${m.c} g</b></div>
+        <div class="macro panel"><small>Lipides</small><b>${m.f} g</b></div>
+      </div>
+      ${ing.length ? `<h2 class="reveal" style="animation-delay:.16s">Ingrédients</h2><div class="panel reveal" style="animation-delay:.2s">${ing.map(([n, q]) => `<div class="row"><div class="main"><strong>${esc(n)}</strong></div><div class="right">${esc(q)}</div></div>`).join('')}</div>` : ''}
+      ${steps.length ? `<h2 class="reveal" style="animation-delay:.22s">Préparation</h2><div class="panel reveal" style="animation-delay:.26s">${steps.map(([t, x], i) => `<div class="row"><div class="num">${i + 1}</div><div class="main"><strong>${esc(t)}</strong>${x ? `<small>${esc(x)}</small>` : ''}</div></div>`).join('')}</div>` : ''}`;
+    wireBack(back);
+    if (!back) showCTA(code, 'Ajouter à Cardeo', 'Tu as l’appli Cardeo ? Le repas s’ajoute à ta bibliothèque.<br>Sinon, tu peux simplement le consulter ici.');
+  }
+
+  // Un deck entier : en-tête + liste des cartes, chacune consultable
+  function renderDeck(d, code) {
+    const cards = d.cards || [], meals = d.meals || [];
+    const isFood = meals.length > 0 && cards.length === 0;
+    const items = isFood ? meals : cards;
+    const first = items[0] || {};
+    const colors = isFood
+      ? [hex(first.a, '#FF7A00'), hex(first.b, '#FFD43B'), hex(first.c2, '#E81E8C')]
+      : [hex(first.a, '#7B2CFF'), hex(first.b, '#19C3FF'), hex(first.c, '#E81E8C')];
+    setColors(...colors);
+    document.title = `${d.name} · Cardeo`;
+
+    const totalMin = items.reduce((s, x) => s + (x.min || 0), 0);
+    const stats = isFood
+      ? `<div class="stat"><b>${items.length}</b><span>repas</span></div><div class="stat"><b>${Math.round(items.reduce((s, m) => s + (m.p || 0), 0) / Math.max(1, items.length))} g</b><span>protéines en moyenne</span></div>`
+      : `<div class="stat"><b>${items.length}</b><span>cartes</span></div><div class="stat"><b>${items.reduce((s, c) => s + (c.ex || []).length, 0)}</b><span>exercices</span></div><div class="stat"><b>${totalMin}</b><span>minutes</span></div>`;
+
+    const minis = items.map((x, i) => {
+      const a = hex(x.a, colors[0]), b = hex(x.b, colors[1]), c = hex(isFood ? x.c2 : x.c, colors[2]);
+      const eyebrow = isFood ? `Repas · ${x.min} min` : catLabel(x.cat);
+      const meta = isFood
+        ? `${x.kcal} kcal · ${x.p} g de protéines`
+        : (x.cat === 'focus' ? `${x.min} min · méditation` : `${(x.ex || []).length} exercices · ${x.min} min`);
+      return `<button type="button" class="mini reveal" data-i="${i}" style="--ma:${a};--mb:${b};--mc:${c};animation-delay:${(.14 + i * .05).toFixed(2)}s">
+        <div class="eyebrow">${esc(eyebrow)}</div><span class="chev">›</span>
+        <strong>${esc(x.name)}</strong><small>${esc(meta)}</small></button>`;
+    }).join('');
+
+    app.innerHTML = `
+      <div class="brand reveal">CARDEO</div>
+      <article class="card deck reveal" style="animation-delay:.05s">
+        <div class="top"><div class="eyebrow">${isFood ? 'Food Deck' : 'Fitness Deck'} · partagé</div>${badge(isFood ? 'grain' : motifFor(first))}</div>
+        <div class="spacer"></div>
+        <h1>${esc(d.name)}</h1>
+        <div class="stats">${stats}</div>
+      </article>
+      <h2 class="reveal" style="animation-delay:.1s">${isFood ? 'Les repas' : 'Les cartes'}</h2>
+      <div class="deck-list">${minis}</div>`;
+
+    const back = { label: d.name, go: () => renderDeck(d, code) };
+    app.querySelectorAll('.mini').forEach((el) => el.addEventListener('click', () => {
+      const x = items[+el.dataset.i];
+      isFood ? renderMeal(x, code, back) : renderCard(x, code, back);
+      window.scrollTo(0, 0);
+    }));
+    showCTA(code, 'Ajouter ce deck à Cardeo',
+      `Tu as l’appli Cardeo ? Les ${items.length} ${isFood ? 'repas' : 'cartes'} rejoignent ta bibliothèque.<br>Touche une carte pour voir son détail.`);
+  }
+
+  function showCTA(code, label, hint) {
+    document.getElementById('add').href = 'cardeo://import?d=' + code;
+    if (label) document.getElementById('add-label').textContent = label;
+    if (hint) document.getElementById('hint').innerHTML = hint;
+    document.getElementById('cta').hidden = false;
+  }
+
+  function renderEmpty(msg) {
+    app.innerHTML = `<div class="empty"><div><div class="brand">CARDEO</div><h1>Cardeo</h1><p>${msg}</p></div></div>`;
+  }
+
+  const code = location.hash.slice(1);
+  if (!code) { renderEmpty('Ouvre un lien de carte partagé pour la voir ici.'); return; }
+  decode(code)
+    .then((p) => p.deck && ((p.deck.cards || []).length || (p.deck.meals || []).length) ? renderDeck(p.deck, code)
+      : p.card ? renderCard(p.card, code)
+      : p.meal ? renderMeal(p.meal, code)
+      : renderEmpty('Ce lien ne contient pas de carte.'))
+    .catch(() => renderEmpty('Ce lien de carte semble incomplet. Demande à la personne de te le renvoyer.'));
+})();
+</script>
+</body>
+</html>
